@@ -45,7 +45,6 @@ linux-system-monitor/
 ├── monitor.py
 ├── pyproject.toml
 ├── uv.lock
-├── requirements.txt
 └── README.md
 ```
 
@@ -82,7 +81,7 @@ make run
 uv run python monitor.py --watch
 ```
 
-The dashboard refreshes every 5 seconds.
+The monitor waits 5 seconds between monitoring cycles.
 
 ### Custom warning and critical thresholds
 
@@ -157,6 +156,16 @@ PID: 46 | CPU: 0.0% | Memory: 0.4% | Name: systemd-journald
 PID: 81 | CPU: 0.0% | Memory: 0.4% | Name: systemd-resolved
 ```
 
+## Code Quality and Design
+
+The project uses Python type annotations to make function parameters and return values clearer.
+
+`TypedDict` defines the expected structure of process information, making dictionaries more explicit and improving static type checking.
+
+The application uses a dedicated `main()` entry point and an `if __name__ == "__main__"` guard. This allows functions to be imported and reused without automatically starting the monitoring process.
+
+The monitor also handles unavailable process information gracefully to avoid errors when displaying process details.
+
 ## Testing
 
 Run the test suite with:
@@ -180,17 +189,9 @@ Expected result:
 - Implementing configurable health checks and thresholds
 - Writing logs for system health events
 - Writing automated tests with pytest
+- Using Python type annotations and TypedDict to structure data
+- Organising program execution using functions and a main entry point
 - Using Git and GitHub to manage and document a project
 - Managing Python dependencies and virtual environments with uv
 - Automating common development tasks with Make
 - Implementing continuous integration with GitHub Actions
-
-## Future Improvements
-
-- Add configurable monitoring intervals
-- Improve network throughput display
-- Add more detailed process monitoring
-- Add CPU temperature monitoring where supported
-- Improve terminal output formatting
-- Containerize the application with Docker
-- Add support for exporting monitoring data

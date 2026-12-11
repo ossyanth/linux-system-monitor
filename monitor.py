@@ -1,10 +1,28 @@
-import psutil
-import socket
-import platform
-import time
-import logging
+
+"""
+Linux System Monitor
+
+Monitors system resources, running processes and overall system health
+using Python and psutil.
+"""
+
 import argparse
+import logging
 import os
+import platform
+import socket
+import time
+from typing import TypedDict
+import psutil
+
+
+class ProcessInfo(TypedDict):
+    """Describe the information collected about a running process."""
+
+    pid: int
+    name: str | None
+    cpu_percent: float | None
+    memory_percent: float | None
 
 os.makedirs("logs", exist_ok=True)
 
@@ -14,22 +32,33 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
-
-def get_cpu_usage():
+def get_cpu_usage() -> float:
+    """Return the current CPU utilisation percentage."""
     return psutil.cpu_percent(interval=1)
 
 
-def get_memory_usage():
+def get_memory_usage() -> float:
+    """Return the current memory utilisation percentage."""
     memory = psutil.virtual_memory()
     return memory.percent
 
 
-def get_disk_usage():
+def get_disk_usage() -> float:
+    """Return the current disk utilisation percentage."""
     disk = psutil.disk_usage("/")
     return disk.percent
 
 
-def get_network_usage(interval=1):
+def get_network_usage(interval: float = 1.0) -> dict[str, int]:
+    """
+    Return network bytes sent and received during the specified interval.
+
+    Args:
+        interval: Number of seconds between network measurements.
+
+    Returns:
+        A dictionary containing bytes sent and bytes received.
+    """
     network_before = psutil.net_io_counters()
 
     time.sleep(interval)
@@ -45,11 +74,13 @@ def get_network_usage(interval=1):
     }
 
 
-def get_hostname():
+def get_hostname() -> str:
+    """Return the hostname of the current machine."""
     return socket.gethostname()
 
 
-def get_system_info():
+def get_system_info() -> dict[str, str]:
+    """Return operating system and hardware architecture information."""
     return {
         "OS": platform.system(),
         "OS Version": platform.release(),
@@ -58,7 +89,8 @@ def get_system_info():
     }
 
 
-def get_uptime():
+def get_uptime() -> tuple[int, int]:
+    """Return system uptime as a tuple of hours and minutes."""
     boot_time = psutil.boot_time()
     current_time = time.time()
 
@@ -70,14 +102,28 @@ def get_uptime():
     return hours, minutes
 
 
-def get_processes():
-    processes = []
+def get_processes() -> list[ProcessInfo]:
+    """
+    Return running processes sorted by CPU utilisation.
+
+    Processes that disappear or cannot be accessed are skipped.
+    """
+    processes: list[ProcessInfo] = []
 
     for process in psutil.process_iter(
         ["pid", "name", "cpu_percent", "memory_percent"]
     ):
         try:
-            processes.append(process.info)
+            info = process.info
+
+            process_info: ProcessInfo = {
+                "pid": info["pid"],
+                "name": info["name"],
+                "cpu_percent": info["cpu_percent"],
+                "memory_percent": info["memory_percent"]
+            }
+
+            processes.append(process_info)
 
         except (
             psutil.NoSuchProcess,
@@ -95,13 +141,19 @@ def get_processes():
 
 
 def check_health(
-    cpu_usage,
-    memory_usage,
-    disk_usage,
-    warning_threshold,
-    critical_threshold
-):
-    warnings = []
+    cpu_usage: float,
+    memory_usage: float,
+    disk_usage: float,
+    warning_threshold: float,
+    critical_threshold: float
+) -> list[str]:
+    """
+    Check resource usage against warning and critical thresholds.
+
+    Returns:
+        A list containing any warning or critical messages.
+    """
+    warnings: list[str] = []
 
     resources = {
         "CPU": cpu_usage,
@@ -124,7 +176,8 @@ def check_health(
     return warnings
 
 
-def log_health_status(warnings):
+def log_health_status(warnings: list[str]) -> None:
+    """Write system health warnings or healthy status to the log."""
     if warnings:
         for warning in warnings:
             logging.warning(warning)
@@ -132,7 +185,8 @@ def log_health_status(warnings):
         logging.info("System health: HEALTHY")
 
 
-def parse_arguments():
+def parse_arguments() -> argparse.Namespace:
+    """Parse and validate command-line arguments."""
     parser = argparse.ArgumentParser(
         description="Linux System Monitoring Tool"
     )
@@ -171,11 +225,16 @@ def parse_arguments():
     return args
 
 
-def clear_screen():
+def clear_screen() -> None:
+    """Clear the terminal screen."""
     os.system("clear")
 
 
-def run_monitor(warning_threshold, critical_threshold):
+def run_monitor(
+    warning_threshold: float,
+    critical_threshold: float
+) -> None:
+    """Collect system metrics, evaluate health and display the results."""
     clear_screen()
 
     cpu_usage = get_cpu_usage()
@@ -214,8 +273,14 @@ def run_monitor(warning_threshold, critical_threshold):
     print(f"CPU Usage:    {cpu_usage}%")
     print(f"Memory Usage: {memory_usage}%")
     print(f"Disk Usage:   {disk_usage}%")
-    print(f"Network Sent: {network_usage['bytes_sent'] / (1024 ** 2):.2f} MB/s")
-    print(f"Network Received: {network_usage['bytes_received'] / (1024 ** 2):.2f} MB/s")
+    print(
+        f"Network Sent: "
+        f"{network_usage['bytes_sent'] / (1024 ** 2):.2f} MB/s"
+    )
+    print(
+        f"Network Received: "
+        f"{network_usage['bytes_received'] / (1024 ** 2):.2f} MB/s"
+    )
 
     print("\nSYSTEM HEALTH")
     print("-" * 60)
@@ -230,23 +295,33 @@ def run_monitor(warning_threshold, critical_threshold):
     print("-" * 60)
 
     for process in processes[:5]:
+        cpu_percent = process["cpu_percent"] or 0.0
+        memory_percent = process["memory_percent"] or 0.0
+        process_name = process["name"] or "Unknown"
+
         print(
             f"PID: {process['pid']} | "
-            f"CPU: {process['cpu_percent']}% | "
-            f"Memory: {process['memory_percent']:.1f}% | "
-            f"Name: {process['name']}"
+            f"CPU: {cpu_percent}% | "
+            f"Memory: {memory_percent:.1f}% | "
+            f"Name: {process_name}"
         )
 
 
-args = parse_arguments()
+def main() -> None:
+    """Run the system monitor using the supplied command-line arguments."""
+    args = parse_arguments()
 
-try:
-    if args.watch:
-        while True:
+    try:
+        if args.watch:
+            while True:
+                run_monitor(args.warning, args.critical)
+                time.sleep(5)
+        else:
             run_monitor(args.warning, args.critical)
-            time.sleep(5)
-    else:
-        run_monitor(args.warning, args.critical)
 
-except KeyboardInterrupt:
-    print("\nMonitoring stopped.")
+    except KeyboardInterrupt:
+        print("\nMonitoring stopped.")
+
+
+if __name__ == "__main__":
+    main()
